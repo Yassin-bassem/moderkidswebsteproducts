@@ -17,6 +17,8 @@ const WOO_FIELDS = [
   { key: 'description', label: 'Full Description', required: false, desc: 'Main description shown on the product page.' },
   { key: 'short_description', label: 'Short Description', required: false, desc: 'Brief summary shown near the price.' },
   { key: 'stock_quantity', label: 'Stock Quantity', required: false, desc: 'Inventory level (numeric).' },
+  { key: 'size', label: 'Size', required: false, desc: 'Product size attribute (e.g., L, XL, 42).' },
+  { key: 'color', label: 'Color', required: false, desc: 'Product color attribute (e.g., Blue, Black).' },
   { key: 'categories', label: 'Categories', required: false, desc: 'Category names (comma-separated or single value).' },
   { key: 'image_filename', label: 'Image Filename(s) (from ZIP)', required: false, desc: 'Filename of photo in the ZIP file (e.g. t-shirt.jpg).' },
 ];
@@ -40,6 +42,8 @@ export default function FieldMapper({ columns, sampleRow, onMappingCompleted, on
         description: ['description', 'desc', 'full description', 'الوصف', 'شرح المنتج'],
         short_description: ['short description', 'short_desc', 'الوصف القصير'],
         stock_quantity: ['stock', 'qty', 'quantity', 'stock quantity', 'الكمية', 'المخزون', 'مخزن'],
+        size: ['size', 'sizes', 'المقاس', 'مقاس', 'الحجم'],
+        color: ['color', 'colors', 'colour', 'اللون', 'لون'],
         categories: ['category', 'categories', 'tags', 'القسم', 'الفئة', 'تصنيف'],
         image_filename: ['image', 'images', 'photo', 'picture', 'file', 'filename', 'الصورة', 'صور'],
       };

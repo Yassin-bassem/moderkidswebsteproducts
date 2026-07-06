@@ -192,19 +192,54 @@ export default function ImportProgress({ selectedProducts, creds, onFinished, on
           }
         }
 
-        // Step 3: Create WooCommerce Product
-        const productPayload = {
+        // Step 3: Create WooCommerce Product (Simple or Variable)
+        const isVariable = (product.colors.length > 0 || product.sizes.length > 0) && (
+          product.colors.length > 0 || Array.from(new Set(Object.values(product.colorToSizes).flat())).length > 0
+        );
+
+        const attributes = [];
+        if (product.colors.length > 0) {
+          attributes.push({
+            name: 'Color',
+            visible: true,
+            variation: isVariable,
+            options: product.colors,
+          });
+        }
+        if (product.sizes.length > 0) {
+          const allUniqueSizes = Array.from(new Set(Object.values(product.colorToSizes).flat()));
+          if (allUniqueSizes.length > 0) {
+            attributes.push({
+              name: 'Size',
+              visible: true,
+              variation: isVariable,
+              options: allUniqueSizes,
+            });
+          }
+        }
+
+        const productPayload: any = {
           name: product.name,
           sku: product.sku || undefined,
-          regular_price: product.regular_price,
-          sale_price: product.sale_price || undefined,
           description: product.description || undefined,
           short_description: product.short_description || undefined,
-          manage_stock: product.stock_quantity !== null,
-          stock_quantity: product.stock_quantity !== null ? product.stock_quantity : undefined,
           categories: categoryIds.map((id) => ({ id })),
           images: uploadedImageUrls.map((src) => ({ src })),
+          type: isVariable ? 'variable' : 'simple',
         };
+
+        if (isVariable) {
+          productPayload.attributes = attributes;
+        } else {
+          productPayload.regular_price = product.regular_price;
+          productPayload.sale_price = product.sale_price || undefined;
+          productPayload.manage_stock = product.stock_quantity !== null;
+          productPayload.stock_quantity = product.stock_quantity !== null ? product.stock_quantity : undefined;
+          if (attributes.length > 0) {
+            // For simple products, keep attributes descriptive (not variation-enabled)
+            productPayload.attributes = attributes.map(attr => ({ ...attr, variation: false }));
+          }
+        }
 
         const createProductUrl = `${creds.url}/wp-json/wc/v3/products`;
         const response = await fetch('/api/proxy', {
@@ -223,8 +258,81 @@ export default function ImportProgress({ selectedProducts, creds, onFinished, on
         }
 
         const productData = await response.json();
+        const parentId = productData.id;
+        addLog(`Created parent product "${product.name}" (ID: ${parentId})`, 'success');
+
+        // Step 4: Create Variations for Variable Products
+        if (isVariable) {
+          addLog(`Generating variations for product ID ${parentId}...`, 'info');
+          
+          const variationsToCreate: any[] = [];
+          
+          Object.entries(product.colorToSizes).forEach(([color, sizesForColor]) => {
+            if (sizesForColor.length === 0) {
+              // Color only variation
+              const attrs = [];
+              if (color !== 'default') {
+                attrs.push({ name: 'Color', option: color });
+              }
+              
+              const skuSuffix = color !== 'default' ? color.toUpperCase().replace(/\s+/g, '-') : '';
+              variationsToCreate.push({
+                regular_price: product.regular_price,
+                sale_price: product.sale_price || undefined,
+                manage_stock: product.stock_quantity !== null,
+                stock_quantity: product.stock_quantity !== null ? product.stock_quantity : undefined,
+                attributes: attrs,
+                sku: product.sku && skuSuffix ? `${product.sku}-${skuSuffix}` : undefined,
+              });
+            } else {
+              // Color + Size variations
+              sizesForColor.forEach((size) => {
+                const attrs = [];
+                if (color !== 'default') {
+                  attrs.push({ name: 'Color', option: color });
+                }
+                attrs.push({ name: 'Size', option: size });
+                
+                const skuSuffix = `${color !== 'default' ? color.toUpperCase() + '-' : ''}${size.toUpperCase()}`.replace(/\s+/g, '-');
+                variationsToCreate.push({
+                  regular_price: product.regular_price,
+                  sale_price: product.sale_price || undefined,
+                  manage_stock: product.stock_quantity !== null,
+                  stock_quantity: product.stock_quantity !== null ? product.stock_quantity : undefined,
+                  attributes: attrs,
+                  sku: product.sku ? `${product.sku}-${skuSuffix}` : undefined,
+                });
+              });
+            }
+          });
+
+          if (variationsToCreate.length > 0) {
+            addLog(`Uploading ${variationsToCreate.length} variations via batch API...`, 'info');
+            const createVariationsUrl = `${creds.url}/wp-json/wc/v3/products/${parentId}/variations/batch`;
+            const batchRes = await fetch('/api/proxy', {
+              method: 'POST',
+              headers: {
+                'x-target-url': createVariationsUrl,
+                'Authorization': `Basic ${auth}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ create: variationsToCreate }),
+            });
+
+            if (!batchRes.ok) {
+              const errJson = await batchRes.json().catch(() => ({}));
+              throw new Error(`Parent product created, but variations creation failed: ${errJson.message || batchRes.statusText}`);
+            }
+
+            const batchData = await batchRes.json();
+            const createdCount = batchData.create?.length || 0;
+            addLog(`Success: Created ${createdCount} variations for "${product.name}"`, 'success');
+          } else {
+            addLog(`Warning: No variations configurations found to upload for variable product.`, 'warning');
+          }
+        }
+
         setSuccessCount((prev) => prev + 1);
-        addLog(`Success: Created "${product.name}" (ID: ${productData.id})`, 'success');
 
       } catch (err: any) {
         setErrorCount((prev) => prev + 1);

@@ -20,6 +20,9 @@ export interface ParsedProduct {
   description: string;
   short_description: string;
   stock_quantity: number | null;
+  colors: string[];
+  sizes: string[];
+  colorToSizes: Record<string, string[]>;
   categories: string[];
   images: { filename: string; matched: boolean; blob?: Blob }[];
   errors: string[];
@@ -110,7 +113,58 @@ export default function ProductPreview({
       const rawCats = catCol ? String(row[catCol] || '').trim() : '';
       const categories = rawCats ? rawCats.split(/[,;]/).map(c => c.trim()).filter(Boolean) : [];
 
-      // 9. Images (match filenames with ZIP Blobs)
+      // 9. Size & Color Parsing
+      const sizeCol = mapping['size'];
+      const rawSize = sizeCol ? String(row[sizeCol] || '').trim() : '';
+      const colorCol = mapping['color'];
+      const rawColor = colorCol ? String(row[colorCol] || '').trim() : '';
+
+      const colors = rawColor ? rawColor.split(/[,;]/).map(c => c.trim()).filter(Boolean) : [];
+      const sizeTokens = rawSize ? rawSize.split(/[,;]/).map(s => s.trim()).filter(Boolean) : [];
+
+      const colorToSizes: Record<string, string[]> = {};
+
+      if (colors.length > 0 && sizeTokens.length > 0) {
+        // Check if sizeTokens contain color names to group sizes under colors
+        const lowerColors = colors.map(c => c.toLowerCase());
+        let hasColorSpecifier = false;
+        
+        sizeTokens.forEach(token => {
+          if (lowerColors.includes(token.toLowerCase())) {
+            hasColorSpecifier = true;
+          }
+        });
+
+        if (hasColorSpecifier) {
+          let currentColor = colors[0];
+          sizeTokens.forEach(token => {
+            const matchedColor = colors.find(c => c.toLowerCase() === token.toLowerCase());
+            if (matchedColor) {
+              currentColor = matchedColor;
+            } else {
+              if (!colorToSizes[currentColor]) {
+                colorToSizes[currentColor] = [];
+              }
+              colorToSizes[currentColor].push(token);
+            }
+          });
+        } else {
+          // Standard mapping: assign all sizes to all colors
+          colors.forEach(color => {
+            colorToSizes[color] = [...sizeTokens];
+          });
+        }
+      } else if (colors.length > 0) {
+        // Only colors, no sizes
+        colors.forEach(color => {
+          colorToSizes[color] = [];
+        });
+      } else if (sizeTokens.length > 0) {
+        // Only sizes, no colors
+        colorToSizes['default'] = [...sizeTokens];
+      }
+
+      // 10. Images (match filenames with ZIP Blobs)
       const imageCol = mapping['image_filename'];
       const rawImages = imageCol ? String(row[imageCol] || '').trim() : '';
       const imageFilenames = rawImages ? rawImages.split(/[,;]/).map(img => img.trim()).filter(Boolean) : [];
@@ -143,6 +197,9 @@ export default function ProductPreview({
         description,
         short_description,
         stock_quantity,
+        colors,
+        sizes: sizeTokens,
+        colorToSizes,
         categories,
         images,
         errors,
@@ -309,6 +366,8 @@ export default function ProductPreview({
                 <th>Price</th>
                 <th>Sale Price</th>
                 <th>Stock</th>
+                <th>Size</th>
+                <th>Color</th>
                 <th>Categories</th>
                 <th>ZIP Images</th>
               </tr>
@@ -316,7 +375,7 @@ export default function ProductPreview({
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                     No products matching search or filters found.
                   </td>
                 </tr>
@@ -356,6 +415,27 @@ export default function ProductPreview({
                       <td>${product.regular_price}</td>
                       <td>{product.sale_price ? `$${product.sale_price}` : '-'}</td>
                       <td>{product.stock_quantity !== null ? product.stock_quantity : <span style={{ color: 'var(--text-muted)' }}>Unlimited</span>}</td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          {Object.entries(product.colorToSizes).map(([color, sizes]) => (
+                            <div key={color} style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                              {color !== 'default' && <strong>{color}: </strong>}
+                              <span>{sizes.join(', ') || '-'}</span>
+                            </div>
+                          ))}
+                          {Object.keys(product.colorToSizes).length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>-</span>}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                          {product.colors.map(color => (
+                            <span key={color} className="badge badge-success" style={{ background: 'rgba(16, 185, 129, 0.1)', color: 'var(--accent-teal)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+                              {color}
+                            </span>
+                          ))}
+                          {product.colors.length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>-</span>}
+                        </div>
+                      </td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                           {product.categories.map((cat) => (

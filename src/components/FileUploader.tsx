@@ -31,6 +31,8 @@ export default function FileUploader({ onExcelParsed, onZipParsed, onNext }: Fil
       'الوصف الكامل', 
       'الوصف القصير', 
       'كمية المخزون', 
+      'المقاس',
+      'اللون',
       'الأقسام (مفصولة بفاصلة)', 
       'أسماء ملفات الصور (مفصولة بفاصلة)'
     ];
@@ -40,23 +42,27 @@ export default function FileUploader({ onExcelParsed, onZipParsed, onNext }: Fil
       headers,
       [
         'تي شيرت قطن مميز',
-        'TSHIRT-BLUE-L',
+        'TSHIRT-VAR',
         '120.00',
         '99.00',
         'تي شيرت مصنوع من القطن المصري الفاخر 100%، مريح جداً ومناسب للارتداء اليومي.',
-        'تي شيرت قطن أزرق مقاس كبير',
+        'تي شيرت قطن مميز بمقاسات وألوان مختلفة',
         '100',
+        'أزرق, S, M, أحمر, M, L',
+        'أزرق, أحمر',
         'ملابس رجالية, تي شيرتات',
         'blue-tshirt-front.jpg, blue-tshirt-back.jpg'
       ],
       [
         'حذاء رياضي أنيق',
-        'SHOES-RUN-42',
+        'SHOES-RUN',
         '250.00',
         '',
         'حذاء رياضي مخصص للجري وممارسة التمارين الرياضية، خفيف الوزن ويدعم القدم بشكل ممتاز.',
-        'حذاء جري رياضي مريح مقاس 42',
+        'حذاء جري رياضي مريح بمقاسات مختلفة',
         '25',
+        '42, 43',
+        'أسود',
         'أحذية رياضية',
         'running-shoes.png'
       ]
@@ -73,6 +79,8 @@ export default function FileUploader({ onExcelParsed, onZipParsed, onNext }: Fil
       { wch: 45 }, // Full desc
       { wch: 30 }, // Short desc
       { wch: 15 }, // Stock quantity
+      { wch: 10 }, // Size
+      { wch: 10 }, // Color
       { wch: 30 }, // Categories
       { wch: 40 }, // Images
     ];
